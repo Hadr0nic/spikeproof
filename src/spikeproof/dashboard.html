@@ -45,7 +45,12 @@ function draw() {
   const y = v => h - v / top * h;
 
   c.fillStyle = color('--burst');
-  history.forEach((p, i) => { if (p.in_burst) c.fillRect(x(i) - w / POINTS / 2, 0, w / POINTS + 1, h); });
+  const step = w / (POINTS - 1);
+  history.forEach((p, i) => {
+    // Whole-pixel edges, so neighbouring blocks neither overlap nor leave gaps
+    const left = Math.round(x(i) - step / 2), right = Math.round(x(i) + step / 2);
+    if (p.in_burst) c.fillRect(left, 0, right - left, h);
+  });
 
   c.strokeStyle = color('--grid'); c.fillStyle = color('--ink'); c.font = '12px system-ui';
   for (let n = 1; n <= 4; n++) {
