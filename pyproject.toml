@@ -2,10 +2,10 @@
 name = "spikeproof"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["fastapi", "uvicorn[standard]"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "httpx2"]
 
 [build-system]
 requires = ["setuptools>=68"]
