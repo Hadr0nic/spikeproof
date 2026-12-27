@@ -42,8 +42,12 @@ class BurstDetector:
         """Level k std devs above normal, or infinity while still learning."""
         if len(self._baseline) < self.config.min_samples:
             return float("inf")
-        std = max(pstdev(self._baseline), self.config.min_std)
-        return fmean(self._baseline) + k * std
+        center, spread = self._center_spread(self._baseline)
+        return center + k * max(spread, self.config.min_std)
+
+    def _center_spread(self, values: deque[float]) -> tuple[float, float]:
+        """What "normal" looks like. Subclasses override this."""
+        return fmean(values), pstdev(values)
 
     def update(
         self, now: float, rate: float, new_events: int, new_value: float
