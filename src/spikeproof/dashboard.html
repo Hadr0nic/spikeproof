@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spikeproof</title>
+<style>
+  :root { color-scheme: light dark;
+    --paper: #eef4ef; --grid: #c6dacd; --ink: #14324a; --limit: #b4531a; --burst: #ffd23f66; }
+  @media (prefers-color-scheme: dark) { :root {
+    --paper: #10201c; --grid: #24433a; --ink: #d9ece4; --limit: #ff9d5c; --burst: #ffd23f33; } }
+  body { margin: 0 auto; max-width: 960px; padding: 24px; background: var(--paper);
+    color: var(--ink); font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  h1 { font: 600 1.4rem Georgia, serif; margin: 0 0 4px; }
+  #state { font-size: 1.1rem; margin: 0 0 16px; }
+  canvas { width: 100%; height: 320px; border: 1px solid var(--grid); display: block; }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  th, td { padding: 6px 4px; border-bottom: 1px solid var(--grid); }
+</style>
+</head>
+<body>
+<h1>Spikeproof</h1>
+<p id="state" role="status">Connecting…</p>
+<canvas id="chart" aria-label="Rate and threshold over the last 10 minutes"></canvas>
+<p>Solid line: events per second. Dashed line: burst threshold. Shaded: burst.</p>
+<table>
+  <thead><tr><th>Started</th><th>Lasted</th><th>Events</th><th>Peak per second</th></tr></thead>
+  <tbody id="bursts"></tbody>
+</table>
+<script>
+const POINTS = 120;               // 10 minutes of 5 second ticks
+const history = [];
+const canvas = document.getElementById('chart');
+const state = document.getElementById('state');
+const color = name => getComputedStyle(document.documentElement).getPropertyValue(name);
+
+function draw() {
+  const scale = devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * scale; canvas.height = h * scale;
+  const c = canvas.getContext('2d');
+  c.scale(scale, scale);
+  const top = Math.max(1, ...history.map(p => Math.max(p.rate, p.threshold || 0))) * 1.15;
+  const x = i => (i + POINTS - history.length) * w / (POINTS - 1);
+  const y = v => h - v / top * h;
+
+  c.fillStyle = color('--burst');
+  history.forEach((p, i) => { if (p.in_burst) c.fillRect(x(i) - w / POINTS / 2, 0, w / POINTS + 1, h); });
+
+  c.strokeStyle = color('--grid'); c.fillStyle = color('--ink'); c.font = '12px system-ui';
+  for (let n = 1; n <= 4; n++) {
+    const v = top * n / 5;
+    c.beginPath(); c.moveTo(0, y(v)); c.lineTo(w, y(v)); c.stroke();
+    c.fillText(v.toFixed(1), 4, y(v) - 3);
+  }
+
+  for (const [key, name, dash] of [['threshold', '--limit', [6, 4]], ['rate', '--ink', []]]) {
+    c.strokeStyle = color(name); c.lineWidth = 2; c.setLineDash(dash);
+    c.beginPath();
+    let pen = false;
+    history.forEach((p, i) => {
+      if (p[key] === null) { pen = false; return; }
+      pen ? c.lineTo(x(i), y(p[key])) : c.moveTo(x(i), y(p[key]));
+      pen = true;
+    });
+    c.stroke();
+  }
+}
+
+async function loadBursts() {
+  const bursts = await (await fetch('/bursts?limit=10')).json();
+  const body = document.getElementById('bursts');
+  body.replaceChildren();
+  for (const b of bursts) {
+    const row = body.insertRow();
+    for (const text of [new Date(b.start * 1000).toLocaleTimeString(),
+                        Math.round(b.end - b.start) + ' s', b.event_count, b.peak_rate.toFixed(1)])
+      row.insertCell().textContent = text;
+  }
+  if (!bursts.length) body.insertRow().insertCell().textContent = 'No bursts recorded yet.';
+}
+
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onopen = () => { state.textContent = 'Connected. Waiting for the first reading…'; loadBursts(); };
+  ws.onmessage = event => {
+    const s = JSON.parse(event.data);
+    history.push(s);
+    if (history.length > POINTS) history.shift();
+    const mode = s.threshold === null ? 'Learning what is normal' : s.in_burst ? 'Burst in progress' : 'Normal';
+    state.textContent = `${mode}. ${s.rate.toFixed(1)} events per second.`;
+    if (s.finished) loadBursts();
+    draw();
+  };
+  ws.onclose = () => { state.textContent = 'Disconnected. Retrying…'; setTimeout(connect, 2000); };
+}
+
+addEventListener('resize', draw);
+connect();
+</script>
+</body>
+</html>

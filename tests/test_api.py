@@ -52,3 +52,9 @@ def test_shutdown_saves_buffered_events(tmp_path):
     storage = Storage(path)
     assert storage.summary().total_events == 1
     storage.close()
+
+
+def test_serves_dashboard(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Spikeproof" in response.text

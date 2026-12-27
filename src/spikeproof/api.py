@@ -6,8 +6,10 @@ import os
 import time
 from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from .models import Event
@@ -15,6 +17,7 @@ from .pipeline import MAX_CLOCK_SKEW, TICK, Monitor
 from .storage import Storage
 
 log = logging.getLogger("spikeproof")
+DASHBOARD = Path(__file__).with_name("dashboard.html")
 
 
 class EventIn(BaseModel):
@@ -61,6 +64,10 @@ def create_app(db_path: str | None = None, tick: float = TICK) -> FastAPI:
     app = FastAPI(title="Spikeproof", lifespan=lifespan)
 
     # Handlers are async so that all Monitor calls run on one event loop
+
+    @app.get("/", include_in_schema=False)
+    async def dashboard():
+        return FileResponse(DASHBOARD)
 
     @app.get("/health")
     async def health():
