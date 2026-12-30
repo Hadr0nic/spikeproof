@@ -61,3 +61,7 @@ def test_burst_is_detected_and_saved(monitor):
         monitor.tick(now)
     bursts = monitor.storage.recent_bursts()
     assert any(900 <= b.start <= 1000 for b in bursts)
+
+
+def test_default_detector_uses_the_same_window(monitor):
+    assert monitor.detector.WINDOW == pipeline.WINDOW

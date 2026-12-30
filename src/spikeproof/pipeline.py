@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from .detector import BurstDetector, DetectorConfig
-from .detectors import EwmaDetector
+from .detectors import ScaledEwmaDetector
 from .models import Burst, Event
 from .rate import SlidingWindow
 from .storage import Storage
@@ -28,7 +28,7 @@ class Monitor:
 
     def __init__(self, storage: Storage, detector: BurstDetector | None = None):
         self.storage = storage
-        self.detector = detector or EwmaDetector(DetectorConfig(start_k=2.0))
+        self.detector = detector or ScaledEwmaDetector(DetectorConfig(start_k=3.0))
         self.window = SlidingWindow(WINDOW)
         self._unsaved: list[Event] = []
         self._new_events = 0
