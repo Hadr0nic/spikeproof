@@ -1,6 +1,6 @@
 # Spikeproof
 
-A small service that detects traffic bursts in real time, with a benchmark that measures how well it does so.
+A small service that detects traffic bursts in real time. It scores well on simulated traffic and **poorly on real server logs**; both results are measured below.
 
 ![Dashboard showing two detected bursts](docs/dashboard.png)
 
@@ -42,9 +42,9 @@ These runs use plain Poisson traffic. Reproduce with `python -m spikeproof.bench
 
 ### Clumpy, quiet and busy traffic
 
-Real events often arrive in groups. With groups of 5, the EWMA detector above fell to 21% precision. The default detector is now EWMA with a minimum spread that scales with how busy and clumpy the traffic is (`start_k = 3`). Cells show precision / recall.
+Real events often arrive in groups. With groups of 5, plain EWMA with `start_k` 2 fell to 21% precision. A variant whose minimum spread scales with traffic did much better in simulation. Cells show precision / recall.
 
-| Scenario | EWMA, `start_k` 2 | EWMA, `start_k` 3 | Scaled (default) |
+| Scenario | EWMA, `start_k` 2 (default) | EWMA, `start_k` 3 | Scaled |
 |---|---|---|---|
 | Steady | 100% / 100% | 100% / 100% | 100% / 100% |
 | Daily cycle | 93% / 95% | 100% / 96% | 100% / 95% |
@@ -55,7 +55,21 @@ Real events often arrive in groups. With groups of 5, the EWMA detector above fe
 | Quiet (0.5/s) | 100% / 65% | 100% / 2% | 100% / 94% |
 | Busy (25/s) | 41% / 93% | 98% / 100% | 99% / 100% |
 
-The trade-off: the default misses more slow ramps and small bursts, in exchange for far fewer false alarms. Reproduce with `python experiments/compare_scaled.py`.
+The scaled variant misses more slow ramps and small bursts, in exchange for far fewer false alarms. Reproduce with `python experiments/compare_scaled.py`.
+
+## Real server logs
+
+Replayed on the July 1995 [NASA-HTTP](https://ita.ee.lbl.gov/html/contrib/NASA-HTTP.html) logs, days 4 to 28 (1.68 million requests). The 106 labelled bursts come from a fixed offline rule (at least twice the median of the 30 minutes either side, for 2 minutes or more). They are not confirmed incidents.
+
+| Detector | Alerts | Alerts matching a label | Labels found |
+|---|---|---|---|
+| EWMA, `start_k` 2 (default) | 49 | 1 | 1 of 106 |
+| Scaled | 350 | 13 | 13 of 106 |
+| Scaled, at least twice normal | 110 | 10 | 10 of 106 |
+
+No version works well here. The scaled detector was the default until this test showed it raising about 14 alerts a day, against about 2 for plain EWMA. The default was switched back, although it misses nearly every labelled burst. Requiring twice the normal rate also caught only 1% of slow ramps and no small bursts in simulation, so it is off by default.
+
+Reproduce with `python experiments/holdout.py data/NASA_access_log_Jul95.gz`.
 
 ## API
 
@@ -70,16 +84,14 @@ Interactive docs are at `/docs`.
 
 ## Limitations
 
-- Results come from synthetic data; real traffic is messier.
-- Clumpiness is simulated simply, as small groups of events. Real logs are untested.
-- The default detector misses more small bursts and slow ramps than the unscaled one.
+- **Not reliable on real traffic** (see above). Do not depend on its alerts.
+- Simulated traffic did not predict real behaviour.
 - Detects spikes only, not drops or outages.
 - The 60 s window delays the end of a burst by about a minute.
-- After an idle start, ordinary traffic can look like a burst.
+- After an idle start or an outage, ordinary traffic can look like a burst.
 - No authentication. Keep it off public networks.
 - A crash can lose about 5 s of events, and failed burst writes are not retried.
-- Settings were tuned on simulated traffic only.
 
 ## Next steps
 
-Read real access logs, send alerts and add drop detection.
+Collect confirmed incident labels, then redesign the baseline for daily cycles and test it on data not used for design.

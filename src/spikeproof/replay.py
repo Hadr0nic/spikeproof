@@ -11,8 +11,8 @@ from .logs import read_log
 from .models import Event
 
 DETECTORS = {
-    "scaled (default)": (ScaledEwmaDetector, DetectorConfig(start_k=3.0)),
-    "EWMA, start_k 2": (EwmaDetector, DetectorConfig(start_k=2.0)),
+    "scaled": (ScaledEwmaDetector, DetectorConfig(start_k=3.0)),
+    "EWMA, start_k 2 (default)": (EwmaDetector, DetectorConfig(start_k=2.0)),
 }
 
 

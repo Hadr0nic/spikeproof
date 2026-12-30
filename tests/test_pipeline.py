@@ -1,6 +1,7 @@
 import pytest
 
 from spikeproof import benchmark, pipeline
+from spikeproof.detectors import ScaledEwmaDetector
 from spikeproof.models import Event
 from spikeproof.pipeline import TICK, Monitor
 from spikeproof.simulator import Anomaly, Scenario, generate
@@ -63,5 +64,5 @@ def test_burst_is_detected_and_saved(monitor):
     assert any(900 <= b.start <= 1000 for b in bursts)
 
 
-def test_default_detector_uses_the_same_window(monitor):
-    assert monitor.detector.WINDOW == pipeline.WINDOW
+def test_scaled_detector_uses_the_same_window():
+    assert ScaledEwmaDetector.WINDOW == pipeline.WINDOW
