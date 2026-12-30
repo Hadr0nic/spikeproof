@@ -1,3 +1,5 @@
+from statistics import pvariance
+
 import pytest
 
 from spikeproof.simulator import Anomaly, Scenario, generate, random_anomalies
@@ -37,3 +39,27 @@ def test_random_anomalies_do_not_overlap():
 def test_rejects_too_many_bursts():
     with pytest.raises(ValueError):
         random_anomalies(seed=1, duration=1000, count=10)
+
+
+def per_second(events, duration):
+    counts = [0] * duration
+    for event in events:
+        counts[int(event.timestamp)] += 1
+    return counts
+
+
+def test_clumps_keep_the_average_but_add_variation():
+    plain = per_second(generate(Scenario(duration=5000), seed=1), 5000)
+    clumpy = per_second(generate(Scenario(duration=5000, clump=5), seed=1), 5000)
+    assert sum(clumpy) / 5000 == pytest.approx(5, rel=0.1)
+    assert pvariance(clumpy) > 4 * pvariance(plain)
+
+
+def test_clumpy_events_are_in_time_order():
+    times = [e.timestamp for e in generate(Scenario(duration=100, clump=5), 1)]
+    assert times == sorted(times)
+
+
+def test_rejects_clump_below_one():
+    with pytest.raises(ValueError):
+        Scenario(clump=0.5)

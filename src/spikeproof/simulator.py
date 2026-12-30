@@ -30,6 +30,11 @@ class Scenario:
     cycle_amplitude: float = 0.0  # 0.3 means traffic swings by 30 percent
     cycle_period: float = 3600.0
     anomalies: tuple[Anomaly, ...] = ()
+    clump: float = 1.0  # average events per group; 1 means plain Poisson
+
+    def __post_init__(self) -> None:
+        if not self.clump >= 1:
+            raise ValueError("clump must be at least 1")
 
     def rate_at(self, t: float) -> float:
         rate = self.base_rate * (
@@ -41,17 +46,27 @@ class Scenario:
 
 
 def generate(scenario: Scenario, seed: int) -> list[Event]:
-    """Random (Poisson) arrivals. The same seed gives the same events."""
+    """Events in time order. The same seed gives the same events.
+
+    Groups arrive at random (Poisson). With clump above 1, each group holds
+    several events close together, but the average rate stays the same.
+    """
     rng = Random(seed)
     events = []
     for second in range(scenario.duration):
-        rate = scenario.rate_at(second)
-        if rate <= 0:
+        group_rate = scenario.rate_at(second) / scenario.clump
+        if group_rate <= 0:
             continue
-        offset = rng.expovariate(rate)
+        times = []
+        offset = rng.expovariate(group_rate)
         while offset < 1:
-            events.append(Event(second + offset, "simulator"))
-            offset += rng.expovariate(rate)
+            times.append(second + offset)
+            if scenario.clump > 1:
+                # Geometric group size with mean `clump`, spread over 0.1 s
+                while rng.random() > 1 / scenario.clump:
+                    times.append(second + min(offset + rng.random() / 10, 0.999))
+            offset += rng.expovariate(group_rate)
+        events.extend(Event(t, "simulator") for t in sorted(times))
     return events
 
 
