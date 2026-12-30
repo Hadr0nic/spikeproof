@@ -71,6 +71,16 @@ No version works well here. The scaled detector was the default until this test 
 
 Reproduce with `python experiments/holdout.py data/NASA_access_log_Jul95.gz`.
 
+## Earthquake catalogue
+
+USGS, magnitude 4.5+, 2015 to 2024, one day replayed as 60 s. Rules were committed before the run ([protocol](experiments/earthquakes/PROTOCOL.md)). A burst counts as real after a shallow magnitude 7+ earthquake, which is only a stand-in.
+
+| Detector | Alerts per year | Recall | Precision | Median delay |
+|---|---|---|---|---|
+| EWMA, `start_k` 2 (default) | 0.9 | 9% | 89% | 6 h |
+| Scaled EWMA | 6.5 | 38% | 51% | 3 h |
+| Simple: twice 30-day average | 15.5 | 49% | 32% | 4 h |
+
 ## API
 
 | Method | Path | Purpose |
