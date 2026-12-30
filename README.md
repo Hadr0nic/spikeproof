@@ -54,6 +54,7 @@ Interactive docs are at `/docs`.
 ## Limitations
 
 - Results come from synthetic data; real traffic is messier.
+- Headline results assume Poisson traffic. With events in groups of 5 on average, precision fell to 21% and recall to 76% (`experiments/clumpy.py`).
 - Detects spikes only, not drops or outages.
 - The 60 s window delays the end of a burst by about a minute.
 - After an idle start, ordinary traffic can look like a burst.
