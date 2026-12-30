@@ -1,6 +1,6 @@
 # Spikeproof
 
-A small service that detects traffic bursts in real time. It scores well on simulated traffic and **poorly on real server logs**; both results are measured below.
+A small service that detects traffic bursts in real time. It scores well on simulated traffic and **poorly on the one real server log tested**; both results are measured below.
 
 ![Dashboard showing two detected bursts](docs/dashboard.png)
 
@@ -84,8 +84,8 @@ Interactive docs are at `/docs`.
 
 ## Limitations
 
-- **Not reliable on real traffic** (see above). Do not depend on its alerts.
-- Simulated traffic did not predict real behaviour.
+- **Performed poorly on the one real log tested** (see above), with rule-based labels. Other traffic is untested.
+- Simulated results did not predict results on that log.
 - Detects spikes only, not drops or outages.
 - The 60 s window delays the end of a burst by about a minute.
 - After an idle start or an outage, ordinary traffic can look like a burst.
