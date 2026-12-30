@@ -16,6 +16,7 @@ class DetectorConfig:
     history: int = 300  # baseline size limit
     settle: float = 60.0  # seconds ignored while the rate window fills
     max_duration: float = 600.0  # after this, treat it as the new normal
+    min_ratio: float = 0.0  # a burst must also be this many times normal
 
 
 @dataclass(slots=True)
@@ -45,6 +46,14 @@ class BurstDetector:
         center, spread = self._center_spread(self._baseline)
         return center + k * max(spread, self.config.min_std)
 
+    def start_level(self) -> float:
+        """The rate that must be exceeded for a burst to start."""
+        level = self.threshold(self.config.start_k)
+        if len(self._baseline) < self.config.min_samples or not self.config.min_ratio:
+            return level
+        center, _ = self._center_spread(self._baseline)
+        return max(level, self.config.min_ratio * center)
+
     def _center_spread(self, values: deque[float]) -> tuple[float, float]:
         """What "normal" looks like. Subclasses override this."""
         return fmean(values), pstdev(values)
@@ -63,7 +72,7 @@ class BurstDetector:
 
         if self._burst is None:
             # Judge against the past only, before learning from this sample
-            if rate <= self.threshold(self.config.start_k):
+            if rate <= self.start_level():
                 self._baseline.append(rate)
                 return None
             self._burst = _OpenBurst(now, self.threshold(self.config.end_k), rate)

@@ -58,7 +58,7 @@ class Monitor:
         if burst:
             self.storage.add_burst(burst)
 
-        threshold = self.detector.threshold(self.detector.config.start_k)
+        threshold = self.detector.start_level()
         return Status(
             time=now,
             rate=rate,

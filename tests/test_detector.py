@@ -63,3 +63,12 @@ def test_lasting_level_shift_becomes_normal():
     assert len(bursts) == 1
     assert bursts[0].duration == pytest.approx(20)
     assert not detector.in_burst
+
+
+def test_min_ratio_ignores_unusual_but_small_rises():
+    detector = BurstDetector(DetectorConfig(min_samples=5, settle=0, min_ratio=2))
+    feed(detector, [10] * 10)
+    feed(detector, [19], start=10)
+    assert not detector.in_burst
+    feed(detector, [25], start=11)
+    assert detector.in_burst
